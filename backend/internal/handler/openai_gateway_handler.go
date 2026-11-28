@@ -730,6 +730,14 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 			}()
 			return h.gatewayService.Forward(c.Request.Context(), c, account, attemptBody)
 		}()
+		if fields := service.TakeOpenAIUpstreamTimingFields(c); len(fields) > 0 {
+			fields = append(fields, zap.Int64("account_id", account.ID), zap.Int("attempt_body_bytes", len(attemptBody)))
+			if result != nil && result.FirstTokenMs != nil {
+				fields = append(fields, zap.Int("first_token_ms", *result.FirstTokenMs))
+			}
+			fields = append(fields, zap.Int64("forward_ms", time.Since(forwardStart).Milliseconds()))
+			reqLog.Info("openai.responses.upstream_timing", fields...)
+		}
 		var cyberBlockBodyHTTP []byte
 		if service.GetOpsCyberPolicy(c) != nil {
 			cyberBlockBodyHTTP = sessionHashBody
